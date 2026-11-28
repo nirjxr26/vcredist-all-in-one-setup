@@ -6,15 +6,16 @@ A complete, single-click collection of official Microsoft and audio runtime inst
 
 Most PC game launch failures—such as missing `vcruntime140.dll`, `msvcp140.dll`, `msvcr120.dll`, `d3dx9_43.dll`, `xinput1_3.dll`, `OpenAL32.dll`, or error `0xc000007b`—occur because Windows does not ship older DirectX, Visual C++, XNA, or audio runtimes by default.
 
-Instead of downloading individual `.dll` files from third-party websites (which is unsafe and often causes version mismatches), this repository bundles the official redistributable installers and automates their installation in one step.
+Instead of downloading individual `.dll` files from third-party websites (which is unsafe and often causes version mismatches), this repository bundles the official digitally signed redistributable installers and automates their installation in one step.
 
 ## Quick Start (One-Click Install)
 
-1. Download or clone this repository to your Windows PC.
+1. Download or clone this repository to your Windows PC (if using **Download ZIP**, extract the entire `.zip` folder first—do not run `install-all.bat` from inside the ZIP preview).
 2. Double-click **`install-all.bat`**.
-3. Accept the Windows Administrator (UAC) prompt when asked.
-4. Wait for all 16 installers and the `.NET Framework 3.5` feature check to complete.
-5. Restart your computer if prompted by a game.
+3. If Windows SmartScreen appears, click **More info** and then **Run anyway**.
+4. Accept the Administrator (UAC) prompt when asked.
+5. Wait for all 16 installers and `.NET Framework 3.5` to finish, then review the summary.
+6. Restart your computer if the summary recommends a reboot.
 
 ## Included Redistributables
 
@@ -40,13 +41,43 @@ Instead of downloading individual `.dll` files from third-party websites (which 
 
 ## What `install-all.bat` Does
 
-- Automatically requests Administrator privileges if not already elevated.
-- Runs each installer silently without forcing a reboot mid-installation (`/norestart` / `/quiet` / `/q`).
-- Installs both 32-bit (`x86`) and 64-bit (`x64`) Visual C++ runtimes, which prevents `0xc000007b` architecture mismatch errors.
-- Enables `.NET Framework 3.5` via Windows DISM for older titles.
+- Automatically requests Administrator privileges and falls back cleanly with instructions if UAC elevation fails.
+- Checks internet connectivity before running `dxwebsetup_DirectX_June2010.exe` and `.NET Framework 3.5`.
+- Runs every installer sequentially (`start "" /wait`) to prevent concurrent Windows Installer conflicts.
+- Automatically retries once if Windows Installer is temporarily busy (`1618`).
+- Installs both 32-bit (`x86`) and 64-bit (`x64`) Visual C++ runtimes, preventing `0xc000007b` architecture mismatch errors.
+- Writes a full execution log to `%TEMP%\vcredist-install-log.txt` and displays a final summary.
 
-## Additional Notes
+## Troubleshooting and Error Codes
 
-- **GPU Drivers (Vulkan / PhysX):** Ensure your [NVIDIA](https://www.nvidia.com/drivers), [AMD](https://www.amd.com/support), or [Intel](https://www.intel.com/content/www/us/en/download-center/home.html) graphics driver is up to date for `vulkan-1.dll`, DirectX 12, and PhysX support.
-- **System File Integrity:** If a core Windows DLL (such as `ucrtbase.dll` or `mfplat.dll`) is corrupted, open Command Prompt as Administrator and run `DISM /Online /Cleanup-Image /RestoreHealth` followed by `sfc /scannow`.
-- **Antivirus False Positives:** If a game-folder DLL (such as `steam_api64.dll`) is missing, check Windows Security or your antivirus quarantine history.
+### 1. Script Will Not Run or Closes Immediately
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| "Windows protected your PC" (SmartScreen) | Files downloaded from GitHub have the Mark of the Web | Click **More info** -> **Run anyway**. |
+| Script says files are `SKIPPED (not found)` | `install-all.bat` was run directly from inside a `.zip` file | Right-click the `.zip`, choose **Extract All...**, open the extracted folder, and run `install-all.bat`. |
+| "Could not elevate to Administrator" / Exit code `5` or `740` | UAC prompt was declined or blocked | Right-click `install-all.bat` and select **Run as administrator**. |
+| Antivirus blocks `install-all.bat` | Overly strict heuristic protection | Temporarily allow `install-all.bat` in Windows Security / your antivirus, or run the `.exe` files manually. |
+
+### 2. Installer Exit Codes Reported by `install-all.bat`
+
+| Exit Code | Meaning | What to Do |
+|---|---|---|
+| `0` | Installed successfully | No action needed. |
+| `3010` / `1641` | Installed successfully, reboot recommended | Restart your PC after `install-all.bat` finishes. |
+| `1638` | Same or a newer version is already installed | No action needed; your system already has an up-to-date runtime. |
+| `1618` | Another installation is already in progress | `install-all.bat` retries automatically once. If it still fails, close Windows Update or other setups, wait a minute, and re-run `install-all.bat`. |
+| `1603` | Fatal error during installation | Restart your PC to clear pending Windows updates, temporarily pause third-party antivirus if it locks installer temp files, and re-run `install-all.bat`. |
+| `1602` | Installation was cancelled | Re-run `install-all.bat` without cancelling any setup. |
+| `1625` | Blocked by system policy / Group Policy | Contact your system administrator or run from an unrestricted local Administrator account. |
+| Non-zero on `DirectX` or `.NET 3.5` | Offline or Windows Update service disabled | Connect to the internet and re-run `install-all.bat` (or `dxwebsetup_DirectX_June2010.exe` directly). For `.NET 3.5`, you can also enable it under **Control Panel -> Turn Windows features on or off**. |
+
+### 3. Game Still Shows an Error After Installing Everything
+
+- **GPU Drivers (`vulkan-1.dll`, DirectX 12, PhysX):** Update or clean-install your [NVIDIA](https://www.nvidia.com/drivers), [AMD](https://www.amd.com/support), or [Intel](https://www.intel.com/content/www/us/en/download-center/home.html) graphics driver.
+- **Corrupted Core Windows DLLs (`ucrtbase.dll`, `mfplat.dll`, `ntdll.dll`):** Open Command Prompt as Administrator and run:
+  ```cmd
+  DISM /Online /Cleanup-Image /RestoreHealth
+  sfc /scannow
+  ```
+- **Missing Game-Folder DLLs (`steam_api64.dll`, `bink2w64.dll`, etc.):** These belong inside the game's own directory. Check Windows Security or antivirus quarantine history, restore the file, and verify game files in your launcher.
